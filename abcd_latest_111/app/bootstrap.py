@@ -89,6 +89,7 @@ os.environ.setdefault("CAMERA_VIDEO_DIRECT_UPLOAD", "1")
 os.environ.setdefault("CAMERA_VIDEO_UPLOAD_TIMEOUT_SEC", "900")
 os.environ.setdefault("CAMERA_VIDEO_UPLOAD_CONCURRENCY", "1")
 os.environ.setdefault("CAMERA_VIDEO_DELETE_AFTER_UPLOAD", "1")
+os.environ.setdefault("CAMERA_LOCAL_VIDEO_MAX_MB", "100")
 # Include every enabled tile even if probe was flaky (was skipping CH2/CH3)
 os.environ.setdefault("CAMERA_AUTO_SAVE_REQUIRE_PROBE", "0")
 os.environ.setdefault("CAMERA_VIDEO_CODEC", "auto")
@@ -184,6 +185,15 @@ def run():
         f"[CONFIG] Camera auto-save: {'ON' if auto in ('1', 'true', 'yes', 'on') else 'OFF'} "
         f"clip every {clip_sec}s → /api/saved-videos"
     )
+    try:
+        from logic.camera_clip_disk_quota import max_local_bytes
+
+        print(
+            f"[CONFIG] Pi local clips max: {max_local_bytes() // (1024 * 1024)} MB "
+            "(oldest deleted automatically)"
+        )
+    except Exception:
+        pass
 
     setup_can_bus()
     _configure_qt_env()
@@ -204,6 +214,17 @@ def run():
     from logic.camera_video_sync_background import start_camera_video_sync_loop
 
     start_camera_video_sync_loop()
+    try:
+        from logic.camera_clip_disk_quota import enforce_local_video_quota, max_local_bytes
+
+        removed, left = enforce_local_video_quota()
+        if removed:
+            print(
+                f"[CONFIG] Local video quota: {removed} old clip(s) removed "
+                f"({max_local_bytes() // (1024 * 1024)} MB max)"
+            )
+    except Exception as exc:
+        print(f"[CONFIG] Local video quota skipped: {exc}")
 
     QApplication.setAttribute(Qt.AA_SynthesizeMouseForUnhandledTouchEvents, True)
     QApplication.setAttribute(Qt.AA_SynthesizeTouchForUnhandledMouseEvents, False)

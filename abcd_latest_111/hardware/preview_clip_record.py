@@ -489,6 +489,12 @@ def _publish_clip(channel_id: int, path: str, duration: float) -> None:
             f"→ JSON retry queue"
         )
         kick_sync_background(limit=2)
+    try:
+        from logic.camera_clip_disk_quota import enforce_local_video_quota
+
+        enforce_local_video_quota(exempt_paths={os.path.abspath(path)})
+    except Exception:
+        pass
 
 
 class RollingCaptureManager:

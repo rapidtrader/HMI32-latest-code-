@@ -139,6 +139,12 @@ def register_clip(
         data["clips"] = data["clips"][-cap:]
     save_store(data)
     print(f"[CAMERA-VIDEO] Saved to JSON index: {entry['id']} → {STORE_PATH}")
+    try:
+        from logic.camera_clip_disk_quota import enforce_local_video_quota
+
+        enforce_local_video_quota(exempt_paths={path})
+    except Exception as exc:
+        print(f"[CAMERA-VIDEO] Local quota check skipped: {exc}")
     return entry
 
 

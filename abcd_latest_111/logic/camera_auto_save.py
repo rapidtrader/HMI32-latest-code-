@@ -78,6 +78,12 @@ def push_clip_to_server(
                 except OSError:
                     pass
             print(f"[SAVED-VIDEO] Archive upload OK ({ch}, {src}, {duration_sec}s)")
+            try:
+                from logic.camera_clip_disk_quota import enforce_local_video_quota
+
+                enforce_local_video_quota()
+            except Exception:
+                pass
             return True, False
         print(f"[CAMERA-VIDEO] Direct upload failed ({code}): {text[:120]}")
 
@@ -89,6 +95,12 @@ def push_clip_to_server(
         source=src,
         camera_channel=ch,
     )
+    try:
+        from logic.camera_clip_disk_quota import enforce_local_video_quota
+
+        enforce_local_video_quota(exempt_paths={os.path.abspath(str(file_path))})
+    except Exception:
+        pass
     return False, True
 
 

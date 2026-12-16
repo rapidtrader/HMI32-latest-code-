@@ -20,6 +20,13 @@ def _tick():
 
     if not get_backend_base():
         return
+    try:
+        from logic.camera_clip_disk_quota import enforce_local_video_quota
+
+        enforce_local_video_quota()
+    except Exception:
+        pass
+
     pending = list_clips("pending")
     if not pending:
         return

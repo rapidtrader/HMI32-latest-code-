@@ -99,7 +99,7 @@ _INDEX_TO_CMD: Dict[int, int] = {int(row["index"]): int(row["cmd"]) for row in D
 CMD_MIN = 0x31
 CMD_MAX = 0x40
 
-# F_IN01–10: UI shows latched toggle (wire pulse), not momentary wire level.
+# F_IN01–10: plate actions (emergency, brushes, limits) — live wire level, not toggle latch.
 PLATE_TOGGLE_CMD_MAX = 0x3A
 
 

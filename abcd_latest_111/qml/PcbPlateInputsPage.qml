@@ -109,7 +109,7 @@ Rectangle {
             wrapMode: Text.WordWrap
             color: textDim
             font.pixelSize: 14
-            text: "F_IN01–10: wire pulse 1 → ON (green latch) · pulse 2 → OFF · F_IN11–16: live wire"
+            text: "Wire laga ke rakho → ON (green) · wire hatao → turant OFF (red). Saare F_IN01–16 live."
         }
 
         ScrollView {
