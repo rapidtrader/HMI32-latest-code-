@@ -53,13 +53,18 @@ const corsOrigins = [
 app.use(cors({ origin: corsOrigins, credentials: true }));
 app.use(express.json({ limit: '2mb' }));
 
-/** TCP accepts immediately; API returns 503 until Mongo + indexes finish (avoids nginx 502 during boot). */
+/** TCP accepts immediately; API returns 503 until Mongo is up (avoids nginx 502 during boot). */
 let apiReady = false;
+/** Set when testConnection/initializeDatabase fails — surfaced on /api/health for production debug. */
+let startupError = null;
 app.use((req, res, next) => {
   if (apiReady) return next();
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/')) {
-    return res.status(503).json({ success: false, message: 'Server is starting — retry in a few seconds' });
+    const message = startupError
+      ? `API unavailable: ${startupError}`
+      : 'Server is starting — retry in a few seconds';
+    return res.status(503).json({ success: false, message });
   }
   return next();
 });
@@ -233,6 +238,7 @@ app.get('/api/health', (_req, res) => {
     success: apiReady,
     service: 'hmi32-backend',
     ready: apiReady,
+    ...(startupError && !apiReady ? { error: startupError } : {}),
   });
 });
 
@@ -676,21 +682,28 @@ const startServer = async () => {
   try {
     await testConnection();
     await initializeDatabase();
-    await SuctionSession.ensureIndexes().catch((e) => console.warn('SuctionSession index warn:', e.message));
-    await RuntimeData.ensureIndexes().catch((e) => console.warn('RuntimeData index warn:', e.message));
-    await CameraVideo.ensureIndexes().catch((e) => console.warn('CameraVideo index warn:', e.message));
-    await SavedVideo.ensureIndexes().catch((e) => console.warn('SavedVideo index warn:', e.message));
-    await GpsLocation.ensureIndexes().catch((e) => console.warn('GpsLocation index warn:', e.message));
-    await PiData.ensureIndexes().catch((e) => console.warn('PiData index warn:', e.message));
-    await SweepingProject.ensureIndexes().catch((e) => console.warn('SweepingProject index warn:', e.message));
-    await SweepingMachine.ensureIndexes().catch((e) => console.warn('SweepingMachine index warn:', e.message));
-    await SweepingRoad.ensureIndexes().catch((e) => console.warn('SweepingRoad index warn:', e.message));
-    await SweepingDailyPlan.ensureIndexes().catch((e) => console.warn('SweepingDailyPlan index warn:', e.message));
-    await GpsLocation.replaySpoolQueue().catch((e) => console.warn('Gps spool replay:', e.message));
-    await verifyFfmpegAtStartup().catch(() => {});
     apiReady = true;
+    startupError = null;
     console.log('[api] Ready — accepting /api requests');
+
+    const warmIndexesAndTools = async () => {
+      await SuctionSession.ensureIndexes().catch((e) => console.warn('SuctionSession index warn:', e.message));
+      await RuntimeData.ensureIndexes().catch((e) => console.warn('RuntimeData index warn:', e.message));
+      await CameraVideo.ensureIndexes().catch((e) => console.warn('CameraVideo index warn:', e.message));
+      await SavedVideo.ensureIndexes().catch((e) => console.warn('SavedVideo index warn:', e.message));
+      await GpsLocation.ensureIndexes().catch((e) => console.warn('GpsLocation index warn:', e.message));
+      await PiData.ensureIndexes().catch((e) => console.warn('PiData index warn:', e.message));
+      await SweepingProject.ensureIndexes().catch((e) => console.warn('SweepingProject index warn:', e.message));
+      await SweepingMachine.ensureIndexes().catch((e) => console.warn('SweepingMachine index warn:', e.message));
+      await SweepingRoad.ensureIndexes().catch((e) => console.warn('SweepingRoad index warn:', e.message));
+      await SweepingDailyPlan.ensureIndexes().catch((e) => console.warn('SweepingDailyPlan index warn:', e.message));
+      await GpsLocation.replaySpoolQueue().catch((e) => console.warn('Gps spool replay:', e.message));
+      await verifyFfmpegAtStartup().catch(() => {});
+      console.log('[api] Background index warm-up finished');
+    };
+    warmIndexesAndTools().catch((e) => console.warn('[api] Background warm-up:', e.message));
   } catch (error) {
+    startupError = error.message;
     console.error('Failed to initialize API (still listening on port for debug):', error.message);
     if (error.stack) console.error(error.stack.split('\n').slice(0, 5).join('\n'));
   }
